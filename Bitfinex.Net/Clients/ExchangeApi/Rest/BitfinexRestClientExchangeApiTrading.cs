@@ -56,7 +56,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
             int? limit = null,
             CancellationToken ct = default)
         {
-            limit?.ValidateIntBetween(nameof(limit), 1, 500);
+            limit?.ValidateIntBetween(nameof(limit), 1, 2500);
 
             var parameters = new Parameters(BitfinexExchange._parameterSerializationSettings);
             parameters.Add("limit", limit?.ToString(CultureInfo.InvariantCulture));
