@@ -330,7 +330,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
         /// <inheritdoc />
         public async Task<HttpResult<BitfinexOrderBook>> GetOrderBookAsync(string symbol, Precision precision, int? limit = null, CancellationToken ct = default)
         {
-            limit?.ValidateIntValues("limit", 1, 25, 100);
+            limit?.ValidateIntValues("limit", 1, 25, 100, 250);
             if (precision == Precision.R0)
                 throw new ArgumentException("Precision can not be R0. Use PrecisionLevel0 to get aggregated trades for each price point or GetRawOrderBook to get the raw order book instead");
 

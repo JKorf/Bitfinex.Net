@@ -18,7 +18,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
     {
         #region Get Order Book
 
-        public GetOrderBookOptions GetOrderBookOptions { get; } = new GetOrderBookOptions(_exchangeName, new[] { 1, 25, 100 }, false);
+        public GetOrderBookOptions GetOrderBookOptions { get; } = new GetOrderBookOptions(_exchangeName, new[] { 1, 25, 100, 250 }, false);
         async Task<IExchangeCallResult<SharedOrderBook>> IGetOrderBook.GetOrderBookAsync(GetOrderBookRequest request, CancellationToken ct)
             => await GetOrderBookAsync(request, ct).ConfigureAwait(false);
 
@@ -31,7 +31,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
             var result = await _api.ExchangeData.GetOrderBookAsync(
                             request.Symbol!.GetSymbol(FormatSymbol),
                             Precision.PrecisionLevel0,
-                            limit: request.Limit,
+                            limit: request.Limit ?? 250,
                             ct: ct).ConfigureAwait(false);
             if (!result.Success)
                 return HttpResult.Fail<SharedOrderBook>(result);

@@ -6,6 +6,7 @@ using Bitfinex.Net.Objects.Options;
 using Bitfinex.Net.SymbolOrderBooks;
 using CryptoExchange.Net;
 using CryptoExchange.Net.Interfaces;
+using CryptoExchange.Net.OrderBook.V2.Interfaces;
 using CryptoExchange.Net.SharedApis;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -76,6 +77,7 @@ namespace Microsoft.Extensions.DependencyInjection
             services.Add(new ServiceDescriptor(typeof(IBitfinexSocketClient), x => { return new BitfinexSocketClient(x.GetRequiredService<IOptions<BitfinexSocketOptions>>(), x.GetRequiredService<ILoggerFactory>()); }, socketClientLifeTime ?? ServiceLifetime.Singleton));
 
             services.AddTransient<IBitfinexOrderBookFactory, BitfinexOrderBookFactory>();
+            services.AddTransient<IClientOrderBookFactory, BitfinexClientOrderBookFactory>();
             services.AddTransient<IBitfinexTrackerFactory, BitfinexTrackerFactory>();
             services.AddTransient<ITrackerFactory, BitfinexTrackerFactory>();
             services.AddSingleton<IBitfinexUserClientProvider, BitfinexUserClientProvider>(x =>

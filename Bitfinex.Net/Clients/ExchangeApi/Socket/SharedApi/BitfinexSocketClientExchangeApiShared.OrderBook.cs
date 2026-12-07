@@ -32,7 +32,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
                 return WebSocketResult.Fail<UpdateSubscription>(Exchange, validationError);
 
             var symbol = request.SymbolName(FormatSymbol);
-            var limit = request.Limit ?? 25;
+            var limit = request.Limit ?? 100;
             var result = await _api.SubscribeToOrderBookUpdatesAsync(symbol, Precision.PrecisionLevel0, Frequency.Realtime, limit, update => 
             {
                 var entries = update.Data;
