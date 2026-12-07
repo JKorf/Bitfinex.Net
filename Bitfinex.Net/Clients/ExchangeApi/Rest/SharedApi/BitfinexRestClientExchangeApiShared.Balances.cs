@@ -18,7 +18,8 @@ namespace Bitfinex.Net.Clients.ExchangeApi
     {
         #region Get Balances
 
-        public GetBalancesOptions GetBalancesOptions { get; } = new GetBalancesOptions(_exchangeName, AccountTypeFilter.Funding, AccountTypeFilter.Spot, AccountTypeFilter.Margin);
+        public GetBalancesOptions GetBalancesOptions { get; } = new GetBalancesOptions(_exchangeName,
+            AccountTypeFilter.Funding, AccountTypeFilter.Spot, AccountTypeFilter.Margin, AccountTypeFilter.Futures);
 
         async Task<IExchangeCallResult<SharedBalance[]>> IGetBalances.GetBalancesAsync(GetBalancesRequest request, CancellationToken ct)
             => await GetBalancesAsync(request, ct).ConfigureAwait(false);
@@ -33,8 +34,15 @@ namespace Bitfinex.Net.Clients.ExchangeApi
             if (!result.Success)
                 return HttpResult.Fail<SharedBalance[]>(result);
 
-            var filterType = request.AccountType?.IsMarginAccount() == true ? WalletType.Margin : request.AccountType == SharedAccountType.Funding ? WalletType.Funding : WalletType.Exchange;
-            return HttpResult.Ok(result, result.Data.Where(x => x.Type == filterType).Select(x =>
+            IEnumerable<BitfinexWallet> resultData = result.Data;
+            if (request.AccountType?.IsMarginAccount() == true || request.AccountType?.IsFuturesAccount() == true)
+                resultData = resultData.Where(x => x.Type == WalletType.Margin);
+            else if (request.AccountType == SharedAccountType.Funding)
+                resultData = resultData.Where(x => x.Type == WalletType.Funding);
+            else
+                resultData = resultData.Where(x => x.Type == WalletType.Exchange);
+
+            return HttpResult.Ok(result, resultData.Select(x =>
                 new SharedBalance(
                         SupportedTradingModes, 
                         BitfinexExchange.AssetAliases.ExchangeToCommonName(x.Asset),
