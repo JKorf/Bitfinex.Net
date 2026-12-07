@@ -31,16 +31,30 @@ namespace Bitfinex.Net.Clients.ExchangeApi
                     if (update.UpdateType == SocketUpdateType.Snapshot)
                         return;
 
-                    var updateData = update.Data.Where(x => x.Type == Enums.WalletType.Exchange);
-                    if (!updateData.Any())
+                    // Spot and futures balances are mixed
+                    // If requested spot; only push spot. Same for futures
+                    // If requested all; push both spot and futures. Need to be in 2 updates to seperate the type
+
+                    IEnumerable<BitfinexWallet> resultData = update.Data;
+                    if (request.TradingMode == TradingMode.PerpetualLinear)
+                        resultData = resultData.Where(x => x.Type == WalletType.Margin);
+                    else if (request.TradingMode != null)
+                        resultData = resultData.Where(x => x.Type == WalletType.Exchange);
+
+                    if (!resultData.Any())
                         return;
 
-                    handler(update.ToType<SharedBalance[]>(updateData.Select(x => 
-                        new SharedBalance(
-                            SupportedTradingModes,
-                            BitfinexExchange.AssetAliases.ExchangeToCommonName(x.Asset),
-                            x.Available ?? x.Total,
-                            x.Total)).ToArray()));
+                    var grouped = resultData.GroupBy(x => x.Type);
+                    foreach (var group in grouped)
+                    {
+                        var tradingMode = group.Key == WalletType.Exchange ? TradingMode.Spot : TradingMode.PerpetualLinear;
+                        handler(update.ToType<SharedBalance[]>(group.Select(x =>
+                            new SharedBalance(
+                                tradingMode,
+                                BitfinexExchange.AssetAliases.ExchangeToCommonName(x.Asset),
+                                x.Available ?? x.Total,
+                                x.Total)).ToArray()));
+                    }
                 },
                 ct: ct).ConfigureAwait(false);
 
