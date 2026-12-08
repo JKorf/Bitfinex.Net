@@ -100,6 +100,7 @@ namespace Bitfinex.Net
         {
             Aliases = [
                 new AssetAlias("UST", "USDT"),
+                new AssetAlias("USTF0", "USDT"),
 
                 new AssetAlias("UST", SharedSymbol.UsdOrStable.ToUpperInvariant(), AliasType.OnlyToExchange)
             ]
