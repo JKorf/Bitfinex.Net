@@ -198,6 +198,15 @@ Make a one time donation in a crypto currency of your choice. If you prefer to d
 Alternatively, sponsor me on Github using [Github Sponsors](https://github.com/sponsors/JKorf).
 
 ## Release notes
+* Version 11.11.0 - 08 Dec 2026
+    * Updated CryptoExchange.Net to v13.6.0
+    * Added BitfinexClientOrderBookFactory and IClientOrderBookFactory DI service
+    * Updated default Shared API order book limits to the max available limit
+    * Fixed Shared API GetBalancesAsync request for futures account
+    * Fixed Shared API balance updates not pushing for futures
+    * Fixed too restrictive limit check GetClosedOrdersAsync
+    * Fixed too restrictive limit check GetOrderBookAsync
+
 * Version 11.10.0 - 27 Nov 2026
     * Updated CryptoExchange.Net to v13.4.0
     * Added UpdateType to BitfinexTradeSimple model
