@@ -37,7 +37,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
     internal partial class BitfinexSocketClientExchangeApi : SocketApiClient<BitfinexEnvironment, BitfinexAuthenticationProvider, BitfinexCredentials>, IBitfinexSocketClientExchangeApi
     {
         #region fields
-        private readonly BitfinexSocketClientExchangeSharedApi _sharedApi;
+        private readonly Lazy<BitfinexSocketClientExchangeSharedApi> _sharedApi;
 
         private readonly Random _random = new Random();
 
@@ -56,7 +56,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
         {
             EnforceSequenceNumbers = true;
 
-            _sharedApi = new BitfinexSocketClientExchangeSharedApi(this);
+            _sharedApi = new(() => new BitfinexSocketClientExchangeSharedApi(this));
 
             AddSystemSubscription(new BitfinexInfoSubscription(_logger, options.OrderBookBulkUpdates));
 
@@ -78,8 +78,8 @@ namespace Bitfinex.Net.Clients.ExchangeApi
 
         /// <inheritdoc />
         protected override IMessageSerializer CreateSerializer() => new SystemTextJsonMessageSerializer(SerializerOptions.WithConverters(BitfinexExchange._serializerContext));
-        public IBitfinexSocketClientExchangeApiShared SharedClient => _sharedApi;
-        public IBitfinexSocketClientExchangeSharedApi SharedApi => _sharedApi;
+        public IBitfinexSocketClientExchangeApiShared SharedClient => _sharedApi.Value;
+        public IBitfinexSocketClientExchangeSharedApi SharedApi => _sharedApi.Value;
 
         protected override bool HandleUnhandledMessage(SocketConnection connection, string typeIdentifier, ReadOnlySpan<byte> data)
         {

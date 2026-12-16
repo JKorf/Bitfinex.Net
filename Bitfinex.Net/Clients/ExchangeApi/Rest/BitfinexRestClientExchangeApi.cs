@@ -24,7 +24,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
     internal partial class BitfinexRestClientExchangeApi : RestApiClient<BitfinexEnvironment, BitfinexAuthenticationProvider, BitfinexCredentials>, IBitfinexRestClientExchangeApi
     {
         #region fields
-        private readonly BitfinexRestClientExchangeSharedApi _sharedApi;
+        private readonly Lazy<BitfinexRestClientExchangeSharedApi> _sharedApi;
 
         /// <inheritdoc />
         public new BitfinexRestOptions ClientOptions => (BitfinexRestOptions)base.ClientOptions;
@@ -55,7 +55,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
             ExchangeData = new BitfinexRestClientExchangeApiExchangeData(this);
             Trading = new BitfinexRestClientExchangeApiTrading(this);
 
-            _sharedApi = new BitfinexRestClientExchangeSharedApi(this);
+            _sharedApi = new(() => new BitfinexRestClientExchangeSharedApi(this));
         }
 
         #endregion
@@ -94,7 +94,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
             return false;
         }
 
-        public IBitfinexRestClientExchangeApiShared SharedClient => _sharedApi;
-        public IBitfinexRestClientExchangeSharedApi SharedApi => _sharedApi;
+        public IBitfinexRestClientExchangeApiShared SharedClient => _sharedApi.Value;
+        public IBitfinexRestClientExchangeSharedApi SharedApi => _sharedApi.Value;
     }
 }
