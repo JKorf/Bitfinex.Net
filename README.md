@@ -198,6 +198,11 @@ Make a one time donation in a crypto currency of your choice. If you prefer to d
 Alternatively, sponsor me on Github using [Github Sponsors](https://github.com/sponsors/JKorf).
 
 ## Release notes
+* Version 11.12.0 - 17 Dec 2026
+    * Updated CryptoExchange.Net to v13.9.0
+    * Updated Shared API implementations to Lazy to reduce overhead when not used
+    * Added mapping of USTF0 to USDT in BitfinexExchange.AssetAliases
+
 * Version 11.11.0 - 08 Dec 2026
     * Updated CryptoExchange.Net to v13.6.0
     * Added BitfinexClientOrderBookFactory and IClientOrderBookFactory DI service
