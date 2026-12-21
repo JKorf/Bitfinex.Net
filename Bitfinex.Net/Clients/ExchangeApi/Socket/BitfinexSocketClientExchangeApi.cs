@@ -39,6 +39,9 @@ namespace Bitfinex.Net.Clients.ExchangeApi
         #region fields
         private readonly Lazy<BitfinexSocketClientExchangeSharedApi> _sharedApi;
 
+        private readonly SemaphoreSlim _multiCancelLock = new(1, 1);
+        private readonly SemaphoreSlim _fundingOfferLock = new(1, 1);
+
         private readonly Random _random = new Random();
 
         /// <inheritdoc />
@@ -439,7 +442,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
         {
             clientOrderId ??= GenerateClientOrderId();
 
-            var query = new BitfinexSocketQuery(clientOrderId.ToString(), BitfinexEventType.OrderNew, new BitfinexNewOrder
+            var query = new BitfinexSocketQuery(clientOrderId.Value.ToString(CultureInfo.InvariantCulture), BitfinexEventType.OrderNew, new BitfinexNewOrder
             {
                 Amount = side == OrderSide.Buy ? quantity : -quantity,
                 OrderType = type,
@@ -456,8 +459,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
                 Meta = new BitfinexMeta() { AffiliateCode = LibraryHelpers.GetClientReference(() => ClientOptions.AffiliateCode, Exchange) }
             });
 
-            var bitfinexQuery = new BitfinexQuery<BitfinexOrderNotificationEvent, BitfinexOrderNotification>(query);
-            var result = await QueryAsync(_baseAddressPrivate.AppendPath("ws/2"), bitfinexQuery, ct).ConfigureAwait(false);
+            var result = await SendQueryAsync<BitfinexOrderNotificationEvent, BitfinexOrderNotification>(query, ct).ConfigureAwait(false);
             if (!result.Success)
                 return QueryResult.Fail<BitfinexOrder>(result);
 
@@ -485,8 +487,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
                 PriceTrailing = priceTrailing?.ToString(CultureInfo.InvariantCulture)
             });
 
-            var bitfinexQuery = new BitfinexQuery<BitfinexOrderNotificationEvent, BitfinexOrderNotification>(query);
-            var result = await QueryAsync(_baseAddressPrivate.AppendPath("ws/2"), bitfinexQuery, ct).ConfigureAwait(false);
+            var result = await SendQueryAsync<BitfinexOrderNotificationEvent, BitfinexOrderNotification>(query, ct).ConfigureAwait(false);
             if (!result.Success)
                 return QueryResult.Fail<BitfinexOrder>(result);
 
@@ -497,8 +498,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
         public async Task<QueryResult<BitfinexOrder[]>> CancelAllOrdersAsync(CancellationToken ct = default)
         {
             var query = new BitfinexSocketQuery(null, BitfinexEventType.OrderCancelMulti, new BitfinexMultiCancel { All = true });
-            var bitfinexQuery = new BitfinexQuery<BitfinexOrdersNotificationEvent, BitfinexOrdersNotification>(query);
-            var result = await QueryAsync(_baseAddressPrivate.AppendPath("ws/2"), bitfinexQuery, ct).ConfigureAwait(false);
+            var result = await SendQueryAsync<BitfinexOrdersNotificationEvent, BitfinexOrdersNotification>(query, ct).ConfigureAwait(false);
             if (!result.Success)
                 return QueryResult.Fail<BitfinexOrder[]>(result);
 
@@ -509,8 +509,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
         public async Task<QueryResult<BitfinexOrder>> CancelOrderAsync(long orderId, CancellationToken ct = default)
         {
             var query = new BitfinexSocketQuery(orderId.ToString(CultureInfo.InvariantCulture), BitfinexEventType.OrderCancel, new Dictionary<string, long> { ["id"] = orderId });
-            var bitfinexQuery = new BitfinexQuery<BitfinexOrderNotificationEvent, BitfinexOrderNotification>(query);
-            var result = await QueryAsync(_baseAddressPrivate.AppendPath("ws/2"), bitfinexQuery, ct).ConfigureAwait(false);
+            var result = await SendQueryAsync<BitfinexOrderNotificationEvent, BitfinexOrderNotification>(query, ct).ConfigureAwait(false);
             if (!result.Success)
                 return QueryResult.Fail<BitfinexOrder>(result);
 
@@ -565,8 +564,7 @@ namespace Bitfinex.Net.Clients.ExchangeApi
                 cancelObject.GroupIds = new[] { groupOrderIds.Select(g => g.Key).ToArray() };
 
             var query = new BitfinexSocketQuery(null, BitfinexEventType.OrderCancelMulti, cancelObject);
-            var bitfinexQuery = new BitfinexQuery<BitfinexOrdersNotificationEvent, BitfinexOrdersNotification>(query);
-            var result = await QueryAsync(_baseAddressPrivate.AppendPath("ws/2"), bitfinexQuery, ct).ConfigureAwait(false);
+            var result = await SendQueryAsync<BitfinexOrdersNotificationEvent, BitfinexOrdersNotification>(query, ct).ConfigureAwait(false);
             if (!result.Success)
                 return QueryResult.Fail<BitfinexOrder[]>(result);
 
@@ -593,9 +591,8 @@ namespace Bitfinex.Net.Clients.ExchangeApi
             };
             parameters.Add("flags", flags);
 
-            var query = new BitfinexSocketQuery(ExchangeHelpers.NextId().ToString(CultureInfo.InvariantCulture), BitfinexEventType.FundingOfferNew, parameters);
-            var bitfinexQuery = new BitfinexQuery<BitfinexFundingOfferNotificationEvent, BitfinexFundingOfferNotification>(query);
-            var result = await QueryAsync(_baseAddressPrivate.AppendPath("ws/2"), bitfinexQuery, ct).ConfigureAwait(false);
+            var query = new BitfinexSocketQuery(null, BitfinexEventType.FundingOfferNew, parameters);
+            var result = await SendQueryAsync<BitfinexFundingOfferNotificationEvent, BitfinexFundingOfferNotification>(query, ct).ConfigureAwait(false);
             if (!result.Success)
                 return QueryResult.Fail<BitfinexFundingOffer>(result);
 
@@ -611,12 +608,44 @@ namespace Bitfinex.Net.Clients.ExchangeApi
             };
 
             var query = new BitfinexSocketQuery(id.ToString(CultureInfo.InvariantCulture), BitfinexEventType.FundingOfferCancel, parameters);
-            var bitfinexQuery = new BitfinexQuery<BitfinexFundingOfferNotificationEvent, BitfinexFundingOfferNotification>(query);
-            var result = await QueryAsync(_baseAddressPrivate.AppendPath("ws/2"), bitfinexQuery, ct).ConfigureAwait(false);
+            var result = await SendQueryAsync<BitfinexFundingOfferNotificationEvent, BitfinexFundingOfferNotification>(query, ct).ConfigureAwait(false);
             if (!result.Success)
                 return QueryResult.Fail<BitfinexFundingOffer>(result);
 
             return QueryResult.Ok(result, result.Data.Data.Data);
+        }
+
+        private async Task<QueryResult<T>> SendQueryAsync<T, U>(BitfinexSocketQuery request, CancellationToken ct)
+            where T : BitfinexSocketEvent<U> where U : BitfinexNotification
+        {
+            // These notifications don't echo a request id, so only allow one per operation at a time.
+            var gate = request.QueryType switch
+            {
+                BitfinexEventType.OrderCancelMulti => _multiCancelLock,
+                BitfinexEventType.FundingOfferNew => _fundingOfferLock,
+                _ => null
+            };
+
+            if (gate != null)
+            {
+                try
+                {
+                    await gate.WaitAsync(ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return QueryResult.Fail<T>(Exchange, new CancellationRequestedError());
+                }
+            }
+
+            try
+            {
+                return await QueryAsync(_baseAddressPrivate.AppendPath("ws/2"), new BitfinexQuery<T, U>(request), ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                gate?.Release();
+            }
         }
 
         private long GenerateClientOrderId()

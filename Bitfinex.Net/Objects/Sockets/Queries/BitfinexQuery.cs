@@ -13,7 +13,7 @@ namespace Bitfinex.Net.Objects.Sockets.Queries
     {
         public BitfinexQuery(BitfinexSocketQuery request) : base(request, true, 1)
         {
-            MessageRouter = MessageRouter.CreateForQuery<T>("0n", HandleMessage);
+            MessageRouter = MessageRouter.CreateForQuery<T>(request.GetIdentifier(), HandleMessage);
         }
 
         public CallResult<T> HandleMessage(SocketConnection connection, DateTime receiveTime, string? originalData, T message)

@@ -1,4 +1,5 @@
-﻿using CryptoExchange.Net.Converters.SystemTextJson.MessageHandlers;
+﻿using Bitfinex.Net.Objects.Internal;
+using CryptoExchange.Net.Converters.SystemTextJson.MessageHandlers;
 using System;
 using System.Text.Json;
 
@@ -21,6 +22,23 @@ namespace Bitfinex.Net.Clients.MessageHandlers
                     {
                         var marginType = document.RootElement[2][0].GetString();
                         return id + topic + marginType;
+                    }
+
+                    if (topic == "n" && document.RootElement.GetArrayLength() > 2)
+                    {
+                        var notification = document.RootElement[2];
+                        if (notification.ValueKind != JsonValueKind.Array || notification.GetArrayLength() < 5 || notification[1].ValueKind != JsonValueKind.String)
+                            return id + topic;
+
+                        var eventName = notification[1].GetString();
+                        if (eventName == "fon-req" || eventName == "oc_multi-req")
+                            return BitfinexSocketQuery.GetIdentifier(eventName, null);
+
+                        var data = notification[4];
+                        var index = eventName == "on-req" ? 2 : 0;
+                        if (eventName is "on-req" or "ou-req" or "oc-req" or "foc-req"
+                            && data.ValueKind == JsonValueKind.Array && data.GetArrayLength() > index)
+                            return BitfinexSocketQuery.GetIdentifier(eventName, data[index].ToString());
                     }
 
                     return id + topic;

@@ -22,6 +22,11 @@ namespace Bitfinex.Net.Objects.Internal
         [ArrayProperty(3)]
         public object Request { get; set; } = default!;
 
+        public string GetIdentifier() => GetIdentifier(Event + "-req", Id);
+
+        public static string GetIdentifier(string notification, string? id)
+            => $"0n-{notification}-{id}";
+
         public BitfinexSocketQuery() { }
 
         public BitfinexSocketQuery(string? id, BitfinexEventType type, object request)
