@@ -67,7 +67,7 @@ namespace Bitfinex.Net.Objects.Models
     }
 
     /// <inheritdoc />
-    [JsonConverter(typeof(ArrayConverter<BitfinexFundingAutoRenew>))]
+    [JsonConverter(typeof(ArrayConverter<BitfinexWriteResultFundingAutoRenew>))]
     [SerializationModel]
     public record BitfinexWriteResultFundingAutoRenew : BitfinexWriteResult
     {
